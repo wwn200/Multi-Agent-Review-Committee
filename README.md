@@ -33,7 +33,7 @@ assumption-level evaluation.
 
 - Python 3.10 or newer
 - Dependencies listed in `requirements.txt`
-- An `OPENAI_API_KEY` environment variable for live evaluations
+- The provider-specific API key in `.env` for live evaluations
 
 ## Configuration
 

@@ -76,7 +76,22 @@ Description: <description>
 ## LLM Settings
 
 LLM settings are stored in `config/setting.yaml`. The client currently reads
-`llm.default_model`. The API key is supplied through `OPENAI_API_KEY`.
+`llm.provider` and `llm.default_model`. Supported providers are `openai`,
+`anthropic`, `gemini` (or `google`), `deepseek`, and `qwen` (or `qianwen` or
+`dashscope`). The configured model name is passed to the selected provider.
+
+Put the provider's API key in the project `.env` file:
+
+| Provider | Environment variable |
+| --- | --- |
+| OpenAI | `OPENAI_API_KEY` |
+| Anthropic | `ANTHROPIC_API_KEY` |
+| Gemini | `GEMINI_API_KEY` or `GOOGLE_API_KEY` |
+| DeepSeek | `DEEPSEEK_API_KEY` |
+| Qwen | `DASHSCOPE_API_KEY` (`QWEN_API_KEY` and `QIANWEN_API_KEY` are also accepted) |
+
+DeepSeek and Qwen use their OpenAI-compatible chat-completions APIs. OpenAI,
+Anthropic, and Gemini use their respective native APIs.
 
 ## Import Commands
 

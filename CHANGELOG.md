@@ -2,6 +2,9 @@ All notable changes to this project will be documented in this file.
 
 ## [1.3.1] - 2026-11-
 
+### Added
+- Expanded the supported AI model providers for assumption evaluation from OpenAI only to include **OpenAI, Anthropic Claude, Google Gemini, DeepSeek, and Alibaba Qwen**.
+
 ### Changed
 - Remove the hard-coded evaluation type name in `task_template.yaml`.
 - Remove the hard-coded evaluation type name in workflow(including `config.py` and `workflow.py`) to support reading evaluation type name form config when constructing task prompt.
