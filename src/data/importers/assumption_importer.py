@@ -77,7 +77,9 @@ class AssumptionImporter:
 
     def import_assumption(
         self,
-        model_name: str
+        model_name: str,
+        *,
+        select_all: bool = False,
     ) -> Path:
         """
         Import an assumption set by name.
@@ -99,11 +101,18 @@ class AssumptionImporter:
             / f"{model_name}" / "assumption_set.xlsx"
         )
 
-        return self.import_xlsx(file_path,model_name)
+        return self.import_xlsx(
+            file_path,
+            model_name,
+            select_all=select_all,
+        )
 
     def import_xlsx(
         self,
-        file_path: str, model_name:str | Path,
+        file_path: str,
+        model_name: str | Path,
+        *,
+        select_all: bool = False,
     ) -> Path:
         """
         Import an XLSX assumption set and save it as JSON.
@@ -173,6 +182,7 @@ class AssumptionImporter:
             assumption_set_name=model_name,
             context=context,
             dependency_df=dependency_df,
+            select_all=select_all,
         )
 
         # --------------------------------------------------
@@ -279,6 +289,7 @@ class AssumptionImporter:
         assumption_set_name: str,
         context: list[str],
         dependency_df: pd.DataFrame,
+        select_all: bool = False,
     ) -> dict:
         """
         Convert the DataFrame into the standard
@@ -332,7 +343,7 @@ class AssumptionImporter:
                     "name": assumption_name,
                     "description": description,
                     "importance": importance,
-                    "selected": "N/A",
+                    "selected": True if select_all else "N/A",
                 }
             )
 

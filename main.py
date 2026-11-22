@@ -72,6 +72,12 @@ def main():
         help="Name of the model to import.",
     )
 
+    model_import_parser.add_argument(
+        "--select-all",
+        action="store_true",
+        help="Mark every imported assumption as selected.",
+    )
+
     # --------------------------------------------------
     # update-assumption-set command
     # --------------------------------------------------
@@ -176,7 +182,10 @@ def main():
     if args.command == "import-model":
 
         importer = AssumptionImporter()
-        output_path = importer.import_assumption(args.model_name)
+        output_path = importer.import_assumption(
+            args.model_name,
+            select_all=args.select_all,
+        )
 
         print(f"Model imported to: {output_path}")
 

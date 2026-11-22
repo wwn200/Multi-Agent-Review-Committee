@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 - Expanded the supported AI model providers for assumption evaluation from OpenAI only to include **OpenAI, Anthropic Claude, Google Gemini, DeepSeek, and Alibaba Qwen**.
+- Added the optional `--select-all` flag to `import-model` to mark every imported assumption as selected.
 
 ### Changed
 - Remove the hard-coded evaluation type name in `task_template.yaml`.
