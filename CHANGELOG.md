@@ -1,6 +1,6 @@
 All notable changes to this project will be documented in this file.
 
-## [1.3.1] - 2026-11-
+## [1.3.1] - 2026-11-29
 
 ### Added
 - Expanded the supported AI model providers for assumption evaluation from OpenAI only to include **OpenAI, Anthropic Claude, Google Gemini, DeepSeek, and Alibaba Qwen**.
