@@ -1,129 +1,130 @@
 # Multi-Agent Evaluation Agent
 
-A configurable multi-agent framework for evaluating model assumptions from
-multiple stakeholder perspectives.
+A configurable multi-agent framework for evaluating model assumptions against rubrics from multiple evaluator perspectives.
 
 ## Overview
 
-The application provides an end-to-end workflow for evaluating model
-assumptions from multiple stakeholder perspectives. It builds a committee
-of evaluator agents from configurable role and background definitions and
-coordinates rubric loading, model loading, evaluator construction, and
-assumption-level evaluation.
+The application imports model assumptions and evaluation rubrics, builds a committee of evaluator agents from configurable roles and backgrounds, and
+evaluates each selected assumption independently with every committee member. Individual results are saved to Excel and can be visualized afterward.
 
-## Key Features
+## Features
 
-- **Multi-agent evaluation** — Evaluate model assumptions from multiple
-  evaluator perspectives.
-- **Configurable evaluator profiles** — Define evaluator roles,
-  backgrounds, traits, and attention preferences.
-- **Structured rubric management** — Import, load, validate, and construct
-  prompts from evaluation rubrics.
-- **Model assumption management** — Import and evaluate structured model
-  assumption sets.
-- **Integrated evaluation workflow** — Coordinate configuration loading,
-  evaluator construction, and assumption-level evaluation through a unified
-  workflow.
-- **Evaluation visualization** — Generate assumption-level, score-distribution,
-  attribute-frequency, and evaluator-role visualizations from result workbooks.
-- **YAML-based configuration** — Store project configuration in a consistent
-  YAML format.
+- Multi-provider LLM support for OpenAI, Anthropic, Google Gemini, DeepSeek, and Alibaba Qwen.
+- Configurable evaluator committees with role, background, and population settings.
+- Rubric-driven prompts and score schemas, including custom evaluation types and attributes.
+- Assumption selection optimization using importance scores, dependency strengths, and configurable questionnaire-burden parameters.
+- `--select-all` model imports for workbooks without classification, importance columns or a dependency sheet.
+- Per-assessment progress output during `evaluate-model`.
+- Excel result export and rubric-driven result visualizations.
 
-## Requirements
+## Requirements and Setup
 
-- Python 3.10 or newer
-- Dependencies listed in `requirements.txt`
-- The provider-specific API key in `.env` for live evaluations
+- Python 3.10 or newer.
+- Dependencies from `requirements.txt`.
+- A provider SDK and API key for the selected LLM provider. The OpenAI SDK is included in `requirements.txt`; install `anthropic` for Anthropic or
+  `google-genai` for Gemini. DeepSeek and Qwen use the OpenAI-compatible SDK.
+- A Gurobi installation and valid license when assumption-selection optimization is needed.
+
+Install the project dependencies with:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Set the provider and model in `config/setting.yaml`, then put the corresponding API key in the project `.env` file. See `docs/configuration.md` for supported
+provider aliases and environment variable names.
 
 ## Configuration
 
-Configuration is stored under `config/`:
+Project configuration is stored under `config/`:
 
 ```text
 config/
-  agents/
-    roles/                 Role YAML files
-    backgrounds/           Background YAML files
-  committee/               Committee YAML files
-  models/                  Imported model YAML files
-  rubrics/                 Imported rubric YAML files
-  setting.yaml             LLM settings
-  task_template.yaml       Fixed evaluation task template
+  agents/                   Evaluator role and background YAML files
+  committee/                Evaluator committee YAML files
+  models/                   Imported assumption-set YAML files
+  rubrics/                  Imported rubric YAML files
+  optimization.yaml         Assumption-selection parameters
+  setting.yaml              LLM provider and model
+  task_template.yaml        Evaluation task template
 ```
 
-See `docs/configuration.md` for file formats and import behavior.
+See `docs/configuration.md` for workbook formats and configuration details.
 
-## Getting Started
+## Command-Line Usage
 
-Import a rubric from `data/evaluation_rubric/<name>.xlsx`:
+Run commands from the project root.
+
+Import a rubric from `data/evaluation_rubric/<rubric_name>.xlsx`:
 
 ```bash
 python main.py import-rubric <rubric_name>
 ```
 
-Import a model from `data/model/<name>/assumption_set.xlsx`:
+Import assumptions from `data/model/<model_name>/assumption_set.xlsx`:
 
 ```bash
 python main.py import-model <model_name>
 ```
 
-Run an evaluation:
+By default, the workbook needs classification and importance columns and a dependency sheet. To import every assumption as selected without those inputs (only data generation prupose),
+use:
+
+```bash
+python main.py import-model <model_name> --select-all
+```
+
+Run or force a refresh of assumption selection (when adjusting optimization parameters):
+
+```bash
+python main.py update-assumption-set <model_name>
+```
+
+Evaluate selected assumptions with a configured committee and rubric:
 
 ```bash
 python main.py evaluate-model <committee_name> <model_name> <rubric_name>
 ```
 
-For example:
+Progress is printed after every individual agent assessment as completed/total and as a percentage. The total is the number of selected assumptions multiplied
+by the number of committee agents. Results are saved to
+`data/outputs/<model>_<rubric>_<committee>/evaluation_result.xlsx`.
+
+Load a result workbook or run directory for inspection:
 
 ```bash
-python main.py evaluate-model test_committee cutting_stock_model test_rubric
+python main.py import-result <run_name_or_workbook_path>
 ```
 
-Visualize an evaluation result:
+Generate visualizations from a result workbook or run directory:
 
 ```bash
-python main.py visualize-result <model>_<rubric>_<committee> \
+python main.py visualize-result <run_name_or_workbook_path> \
   --aggregation mean
 ```
 
-Result workbooks are loaded through `src.data.importers.result_importer`.
-Evaluation workbooks are stored as
-`data/outputs/<model>_<rubric>_<committee>/evaluation_result.xlsx`.
-Visualizations are saved beside the workbook. See
-`docs/visualization.md` for the complete list of generated files and the
-programmatic API.
-
-The evaluation command does not accept context or task input. Context is
-loaded from the model workbook, and the task is constructed from
-`config/task_template.yaml` and each model assumption.
+The aggregation option accepts `mean` or `median` and applies to assumption-level visualizations. Figures are saved beside the result workbook.
+See `docs/visualization.md` for generated files and the Python API.
 
 ## Workflow
 
-1. Load the committee configuration. A missing committee is an immediate
-   error.
-2. Load the model and rubric. If either imported configuration is missing,
-   the CLI attempts to import it from its default XLSX location.
-3. Load model context from the model workbook's `Model` sheet.
-4. Load and validate the rubric.
-5. Build the evaluator committee from configured roles, backgrounds, and
-   population counts.
-6. Build an evaluation target for each model assumption, including its ID,
-   name, and description.
-7. Execute every target independently for every committee agent.
+1. Set the required committee configuration.
+2. Load the model and rubric; missing imported configurations are imported from their default XLSX source locations.
+3. Optimize assumption selection if any assumption has an unresolved `selected: N/A` value. Models imported with `--select-all` are already selected and skip this optimization during normal evaluation.
+4. Build one evaluation task per selected assumption and send it to each committee agent independently.
+5. Print progress as each individual assessment finishes and save the results to an Excel workbook.
+6. Optionally load and visualize the saved results.
+
 
 ## Testing
 
-The workflow test uses a fake LLM client and does not make API requests:
+Run the test suite with:
 
 ```bash
-pytest tests/workflow/test_workflow.py
+python -m pytest
 ```
-
-API tests are marked with `api` and require a valid API key.
 
 ## Project Status
 
-Version 1.0.0 provides a complete workflow for generating individual
-evaluator assessments of model assumptions. 
-
-Aggregation and visualization are performed afterward by `EvaluationVisualizer`.
+Version 1.4.0 supports the complete evaluation pipeline, from XLSX imports and assumption selection through multi-agent assessment, Excel export, and
+visualization.

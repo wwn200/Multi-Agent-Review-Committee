@@ -75,7 +75,10 @@ def main():
     model_import_parser.add_argument(
         "--select-all",
         action="store_true",
-        help="Mark every imported assumption as selected.",
+        help=(
+            "Mark every imported assumption as selected; classification, "
+            "importance, and dependency inputs are optional."
+        ),
     )
 
     # --------------------------------------------------
@@ -285,7 +288,8 @@ def main():
 if __name__ == "__main__":
     main()
 
-#python main.py import-rubric test_rubric   
-#python main.py evaluate-model test_committee cutting_stock_model test_rubric
-#python main.py visualize-result min_model_test_rubric_test_committee
+#python main.py import-rubric ND
+#python main.py import-model min_model --select-all
+#python main.py evaluate-model minimum_committee min_model ND
+#python main.py visualize-result min_model_ND_minimum_committee
 #python main.py update-assumption-set thevenin_model

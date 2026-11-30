@@ -4,48 +4,65 @@
 
 Each evaluator agent combines:
 
-1. A role, such as product manager or risk manager.
-2. A role-specific expertise and evaluation perspective.
+1. A configured role, such as product manager or risk manager.
+2. Role expertise and a default evaluation perspective.
 3. An optional organizational or industry background.
 4. Sampled traits, attention weights, concerns, and evidence preferences.
-5. A prompt builder that creates the system and user prompts.
-6. An LLM client that generates the evaluation response.
+5. A prompt builder that creates system and user prompts.
+6. An LLM client selected through `config/setting.yaml`.
+
+Role and background definitions are stored under `config/agents/roles/` and `config/agents/backgrounds/`. A committee entry's `count` creates that many
+independent agents, for example `product_manager_001` and `product_manager_002`.
 
 ## Prompt Construction
 
-The system prompt contains the evaluator identity, background, expertise,
-evaluation behavior, concerns, rubric, and output requirements.
+The system prompt contains the evaluator identity, background, expertise, attention perspective, concerns, rubric, and output requirements. Rubric types and attributes are inserted dynamically, so the required response fields match the selected rubric.
 
-The user prompt contains:
+The user prompt contains the model context, the task template, and the current assumption target (ID, name, and description). Every evaluator receives the same context, rubric, and target; their profiles provide different perspectives.
 
-- The model context loaded from the model configuration.
-- The fixed evaluation task template.
-- The current assumption target, including ID, name, and description.
+The task template in `config/task_template.yaml` uses these placeholders:
 
-Every evaluator receives the same context, rubric, and target. Differences in
-responses come from the evaluator profiles and the LLM's reasoning.
+- `{evaluation_target}` for the current assumption.
+- `{evaluation_types}` for the rubric's distinct evaluation types.
+- `{evaluation_attributes}` for the attributes grouped by type.
 
-## Population Sampling
+## Scoring and Response
 
-A committee entry defines a role, an optional background, and a count:
+Each rubric attribute receives an integer score from 1 to 5. For each
+evaluation type, the agent also returns a score from 1 to 5, rounded to two
+decimal places. This type score is a weighted aggregation of its attribute
+scores; the agent determines the weights based on its concerns and attention
+weights. The response includes a rationale for the assessment.
 
-```yaml
-committee:
-  - role: product_manager
-    background: manufacturing
-    count: 2
+The JSON response shape is derived from the rubric. For example:
+
+```json
+{
+  "system_quality": {
+    "score": 4.25,
+    "accuracy": 4,
+    "robustness": 5
+  },
+  "rationale": "..."
+}
 ```
 
-The committee creates two separate evaluator agents with IDs such as
-`product_manager_001` and `product_manager_002`.
+Type and attribute names are normalized to lowercase underscore-separated
+field names in the response. The result writer stores one row per
+assumption/evaluator pair with `assumption_id`, `evaluator_id`, one score column
+per evaluation type, one column per attribute, and `rationale`. Column names
+for scores use the form `<type>-score`; attribute columns use
+`<type>-<attribute>`.
 
-## Evaluation Result
+## Evaluation Results
 
-Each agent returns an `EvaluationResult` containing:
+Each in-memory `EvaluationResult` contains:
 
-- `evaluator_id`
-- `response`
-- `raw_response`
+- `assumption_id` identifying the evaluated assumption.
+- `evaluator_id` identifying the committee agent.
+- `response` containing the generated response.
+- `raw_response` retaining the raw provider response.
 
-The executor does not combine these results. A later aggregation component can
-consume the returned list.
+The executor does not aggregate evaluator results. `evaluate-model` reports
+progress after each individual agent/assumption pair completes, then exports
+the individual results. Aggregation and visualization are separate operations.

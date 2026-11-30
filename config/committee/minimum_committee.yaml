@@ -1,4 +1,4 @@
-committee_name: shorttest_committee
+committee_name: minimum_committee
 
 committee:
   - role: decision_maker

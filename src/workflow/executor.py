@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from ..agents.evaluator import EvaluatorAgent
 from ..agents.evaluator import EvaluationResult
 
@@ -14,6 +16,7 @@ class EvaluationExecutor:
         task: str,
         context: str,
         assumption_id: str,
+        on_assessment_complete: Callable[[], None] | None = None,
     ) -> list[EvaluationResult]:
         """Run an independent evaluation for each agent.
 
@@ -31,5 +34,7 @@ class EvaluationExecutor:
                 assumption_id=assumption_id,
             )
             results.append(result)
+            if on_assessment_complete is not None:
+                on_assessment_complete()
 
         return results

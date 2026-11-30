@@ -161,7 +161,10 @@ class AssumptionImporter:
                 f"was not found in the Excel file."
             ) from exc
 
-        dependency_df = self._read_dependency(file_path)
+        dependency_df = self._read_dependency(
+            file_path,
+            optional=select_all,
+        )
         context = self._read_context(file_path)
 
         # --------------------------------------------------
@@ -169,7 +172,8 @@ class AssumptionImporter:
         # --------------------------------------------------
 
         self._validate_columns(
-            assumption_df
+            assumption_df,
+            select_all=select_all,
         )
         self._validate_dependency_columns(dependency_df)
 
@@ -248,14 +252,21 @@ class AssumptionImporter:
     def _validate_columns(
         self,
         df: pd.DataFrame,
+        *,
+        select_all: bool = False,
     ) -> None:
         """
         Validate required columns in the Assumption sheet.
         """
 
+        required_columns = (
+            ["ID", "Assumption", "Description"]
+            if select_all
+            else self.REQUIRED_COLUMNS
+        )
         missing_columns = [
             column
-            for column in self.REQUIRED_COLUMNS
+            for column in required_columns
             if column not in df.columns
         ]
 
@@ -308,13 +319,13 @@ class AssumptionImporter:
                 )
             )
 
-            classification = (
-                self._clean_required_value(
+            classification = "N/A"
+            if "Classification" in assumption_df.columns:
+                classification = self._clean_required_value(
                     row["Classification"],
                     field="Classification",
                     row_number=row_number + 2,
                 )
-            )
 
             assumption_name = (
                 self._clean_required_value(
@@ -332,9 +343,11 @@ class AssumptionImporter:
                 )
             )
 
-            importance = self._clean_weight(
-                row["Importance"], "Importance", row_number + 2
-            )
+            importance = 0.0
+            if "Importance" in assumption_df.columns:
+                importance = self._clean_weight(
+                    row["Importance"], "Importance", row_number + 2
+                )
 
             assumptions.append(
                 {
@@ -382,7 +395,12 @@ class AssumptionImporter:
             "dependencies": dependencies,
         }
 
-    def _read_dependency(self, file_path: Path) -> pd.DataFrame:
+    def _read_dependency(
+        self,
+        file_path: Path,
+        *,
+        optional: bool = False,
+    ) -> pd.DataFrame:
         try:
             return pd.read_excel(
                 file_path,
@@ -390,6 +408,8 @@ class AssumptionImporter:
                 keep_default_na=False,
             )
         except ValueError as exc:
+            if optional:
+                return pd.DataFrame(columns=self.DEPENDENCY_COLUMNS)
             raise ValueError(
                 f"Required sheet '{self.DEPENDENCY_SHEET}' "
                 "was not found in the Excel file."

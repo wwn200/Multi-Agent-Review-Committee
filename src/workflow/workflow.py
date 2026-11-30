@@ -76,11 +76,24 @@ class EvaluationWorkflow:
 
         context = "\n\n".join(model.get("context", []))
         results = []
+        selected_assumptions = [
+            assumption
+            for assumption in model["assumptions"]
+            if assumption["selected"] is True
+        ]
+        total_assessments = len(selected_assumptions) * len(agents)
+        completed_assessments = 0
 
-        for assumption in model["assumptions"]:
-            if assumption["selected"] is not True:
-                continue
+        def report_assessment_progress() -> None:
+            nonlocal completed_assessments
+            completed_assessments += 1
+            progress = completed_assessments / total_assessments * 100
+            print(
+                f"Assessment progress: {completed_assessments}/"
+                f"{total_assessments} ({progress:.1f}%)"
+            )
 
+        for assumption in selected_assumptions:
             evaluation_target = (
                 f"ID: {assumption['id']}\n"
                 f"Name: {assumption['name']}\n"
@@ -99,7 +112,8 @@ class EvaluationWorkflow:
                     rubric=rubric,
                     context=context,
                     task=task,
-                    assumption_id = assumption_id
+                    assumption_id=assumption_id,
+                    on_assessment_complete=report_assessment_progress,
                 )
             )
 

@@ -125,3 +125,87 @@ def test_workflow_uses_types_from_selected_rubric_in_task(monkeypatch):
         "System Stability: Failure Resistance, Recovery Time; "
         "Verification Traceability: Auditability"
     ) in tasks[0]
+
+
+def test_workflow_reports_progress_for_each_selected_assessment(
+    monkeypatch,
+    capsys,
+):
+    workflow = EvaluationWorkflow(FakeLLMClient())
+    rubric = {
+        "scale": {"min": 1, "max": 5},
+        "criteria": [
+            {
+                "type": "Quality",
+                "attribute": "Accuracy",
+                "scores": {1: "low"},
+            }
+        ],
+    }
+    model = {
+        "context": [],
+        "assumptions": [
+            {
+                "id": "A1",
+                "name": "First",
+                "description": "First.",
+                "selected": True,
+            },
+            {
+                "id": "A2",
+                "name": "Second",
+                "description": "Second.",
+                "selected": True,
+            },
+            {
+                "id": "A3",
+                "name": "Skipped",
+                "description": "Skipped.",
+                "selected": False,
+            },
+        ],
+    }
+    agents = [
+        SimpleNamespace(
+            evaluate=lambda **kwargs: SimpleNamespace(
+                assumption_id=kwargs["assumption_id"]
+            )
+        )
+        for _ in range(2)
+    ]
+
+    monkeypatch.setattr(
+        workflow.config_loader,
+        "load",
+        lambda **kwargs: SimpleNamespace(rubric="rubric", model="model"),
+    )
+    monkeypatch.setattr(
+        workflow.rubric_loader,
+        "load",
+        lambda name: rubric,
+    )
+    monkeypatch.setattr(
+        workflow.model_loader,
+        "load",
+        lambda name: model,
+    )
+    monkeypatch.setattr(
+        workflow.task_template_loader,
+        "load",
+        lambda: "{evaluation_target} {evaluation_types} {evaluation_attributes}",
+    )
+    monkeypatch.setattr(workflow, "_build_committee", lambda config: agents)
+
+    results = workflow.run(
+        committee_config="committee",
+        rubric_name="rubric",
+        model_name="model",
+    )
+
+    assert len(results) == 4
+    assert capsys.readouterr().out.splitlines() == [
+        "Assessment progress: 1/4 (25.0%)",
+        "Assessment progress: 2/4 (50.0%)",
+        "Assessment progress: 3/4 (75.0%)",
+        "Assessment progress: 4/4 (100.0%)",
+    ]
